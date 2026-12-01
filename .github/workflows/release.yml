@@ -12,10 +12,10 @@ jobs:
 
   release:
     needs: build
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - name: "Download artifacts"
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: packages-*
           path: packages

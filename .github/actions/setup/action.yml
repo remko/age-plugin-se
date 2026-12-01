@@ -30,9 +30,9 @@ runs:
   # Also installing the Swift toolchain itself on macOS to ensure compatibility with the SDK.
   - if: runner.os == 'macOS' && matrix.os == 'macos-26'
     run: |
-      curl -L -s -o swift.pkg https://download.swift.org/swift-6.2.3-release/xcode/swift-6.2.3-RELEASE/swift-6.2.3-RELEASE-osx.pkg
+      curl -L -s -o swift.pkg https://download.swift.org/swift-6.4.3-release/xcode/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-osx.pkg
       sudo installer -pkg swift.pkg -verbose -dumplog -target /
-      env TOOLCHAINS=swift swift sdk install https://download.swift.org/swift-6.2.3-release/static-sdk/swift-6.2.3-RELEASE/swift-6.2.3-RELEASE_static-linux-0.0.1.artifactbundle.tar.gz --checksum f30ec724d824ef43b5546e02ca06a8682dafab4b26a99fbb0e858c347e507a2c
+      env TOOLCHAINS=swift swift sdk install https://download.swift.org/swift-6.4.3-release/static-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz --checksum 529e6982974de78793c8348c1459105a772f54b464a51edf074e5b9c4bfe7c73
     shell: bash
   
   - if: runner.os == 'Linux'
@@ -42,12 +42,12 @@ runs:
         ARM64) arch=-aarch64 ;;
         *) echo "unknown architecture: ${{ runner.arch }}"; exit -1 ;;
       esac
-      curl -L -s https://download.swift.org/swift-6.2.3-release/ubuntu2204$arch/swift-6.2.3-RELEASE/swift-6.2.3-RELEASE-ubuntu22.04$arch.tar.gz | tar xvz 
-      echo "$GITHUB_WORKSPACE/swift-6.2.3-RELEASE-ubuntu22.04$arch/usr/bin" >> $GITHUB_PATH
+      curl -L -s https://download.swift.org/swift-6.4.3-release/ubuntu2404$arch/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-ubuntu24.04$arch.tar.gz | tar xvz 
+      echo "$GITHUB_WORKSPACE/swift-6.4.3-RELEASE-ubuntu24.04$arch/usr/bin" >> $GITHUB_PATH
     shell: bash
 
   - if: runner.os == 'Windows'
-    uses: compnerd/gha-setup-swift@main
+    uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
     with:
-      branch: swift-6.2.3-release
-      tag: 6.2.3-RELEASE
+      swift-version: swift-6.4.3-release
+      swift-build: 6.4.3-RELEASE
