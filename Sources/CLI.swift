@@ -1,6 +1,6 @@
 import Foundation
 
-let version = "v0.2.1"
+let version = "v0.3.0"
 
 @main
 struct CLI {
