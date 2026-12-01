@@ -19,7 +19,7 @@ jobs:
         os: [macos-15, macos-26, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - if: matrix.os == 'macos-15'
         run: make patch-package-swift-legacy
@@ -29,9 +29,10 @@ jobs:
       - run: make lint
 
       # Packaging
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
-          go-version: '>=1.22.0'
+          go-version: 'stable'
+          cache: false
         if: runner.os == 'macOS'
       - name: Package
         run: make package
@@ -45,7 +46,7 @@ jobs:
           ALPINE_KEY: ${{ secrets.ALPINE_KEY }}
         if: runner.os == 'macOS' && matrix.os != 'macos-15'
       - name: Upload packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: packages-${{matrix.os}}
           path: |
@@ -63,7 +64,7 @@ jobs:
           cp .build/coverage.svg .build/coverage.html .build/site/ci
         shell: bash
       - name: Upload site artifacts
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: .build/site
         if: runner.os == 'macOS' && matrix.os != 'macos-15'
@@ -73,7 +74,7 @@ jobs:
   build-windows:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: make patch-package-swift-legacy
       - run: swift build
@@ -94,7 +95,7 @@ jobs:
           7z a -tzip ".build\age-plugin-se-v${VERSION}-${ARCH}-windows.zip" "$BINPATH\age-plugin-se.exe"
         if: runner.os == 'Windows'
       - name: Upload packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: packages-windows-latest
           path: .build/age-plugin-se-*.zip
