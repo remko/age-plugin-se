@@ -48,7 +48,39 @@ final class PluginTests: XCTestCase {
     XCTAssertEqual("7oE6Eg", key.p256HKDFTag(using: ephemeralShare2).base64RawEncodedString())
   }
 
+  // Test vector from c2sp.org/age
+  func testRecipientP256TagV2() throws {
+    let key = try Recipient(
+      ageRecipient:
+        "age1tag1qt8lw0ual6avlwmwatk888yqnmdamm7xfd0wak53ut6elz5c4swx2yqdj4e"
+    )
+    let enc = Data(
+      base64RawEncoded:
+        "BAoYvFAw3baxRfVmEsGXFQQDTWXQm+AoP36r8PPxWojy6MfRmVhDt8bnCCD7sq28S8RPaMzeILpNFwUHtjFygSo"
+    )!
+    XCTAssertEqual("idJmVA", key.p256TagV2(using: enc).base64RawEncodedString())
+  }
+
+  func testRecipientMLKEM768P256TagV2_MissingPQ() throws {
+    let key = try Recipient(
+      ageRecipient: "age1tag1qf0l9gks6x65ha077wq3w3u8fy02tpg3cd9w5j0jlgpfgqkcut2lwksa782")
+    XCTAssertNil(key.mlkem768p256TagV2(using: Data(count: 1153)))
+  }
+
   #if compiler(>=6.2)
+    // Test vector from c2sp.org/age
+    func testRecipientMLKEM768P256TagV2() throws {
+      let key = try Recipient(
+        ageRecipient:
+          "age1tagpq1m3e4wvp6hzcrn9exhy0ae3xfx2sjymp594k3tg7j4dpmj922we65vtnmrt2pyallax8669zqkr2pmfchptr4n38kug2xmcmp3adk2lnjqu00x5kxz5pvhmrltvfh9wuq973pcx35cnq8syn9qd3tzpehgztl4xpzr3tpd67g8af9trnjpc05gh7wu536aq4qt2y8zhsm4tvrfpsfl36qs5fpzysnk3sp9w77qzeg49357xex40v4s2lvt620swyys7u8yxdcnu4rkkwxdmt55gsuc3h5c5swahnegjgqwc60hn085ec3sjztwm45l44y3j2at9t6v9zra4ek3kek6waecqm98yaxl37w0d2zra626nz63jdm5sg59w7lyptw83zm6fntd8d0x03a9z6h9prfgpygzar6zrxjcrt4cdctk2mhf95s4a6v4zklfd49xhpsaeujm57thx2x3e3hwzc86ftfhmq5mkxxz3d6r8ws24xj4qfn73eyezg2wy094e3why592pghz27ruq3vkyegrv80eftnw9wqzwgvnwyseaus0yt84fylzrpzp6x2fguxuqjmgudr8xd33qm30evdpxd3jvjg8qh4q60kyq80jgff369k7nrepdc38grd2dava520excqp0ey0x39khx8ry03yffcatgv84fsx5j49djpapedsy693zute5xv5g2ewzrlj5se7akvkc4g4vmzhputpq8eyj9wz5dz6qtn7g3cfpd95nahw4ytspan0feyye04dcylv24ege7zkaj004gjwcxqxfqu2quawa83sx452jqjn8t48czp0xspwgnmvjyhttzzy6nhq8xzkdwnvsfefkwva6asrqc93zjn4rly5gnlv93xy3uzmr39szvjnf63426qzyeyvguc4vdcquwgsxgq236afcpqz866ny4tn7ckc0umefj242rt5vtvwqzzrvfev2mpvqcufp9pqvefyv4ftyuhgausfzuaadsczeykmft5wv3frzgrcp9ztr93h478ke4t86spp2uhyjkj73mp9g92ddk2fpv7v3njzsqgwhq3789sqrgkskehn0zjscckhwftyq4vet7vrlx2hs5kd9cwnq6t0djffhh3zquh4j3p0yaj9z2rc9wykg0usqw7983rrgur9jg8rnnqypwcz2lyclnnc705fc5g3an93ps60q6mxqp85u0ewtxdjlqcks84yduft0a0g6e7naew3v9u2d08knarvajn8q3gq9pgxde3s7nx94lus48wwvw2xjm7k82tvylec2393jdsuvch2xpe77w8hpv9nvsxfsrs270njpmfvpmgyk2cffl9tjp3qqcc4dfkf5rme2dg0x7ew8g39www5smm705q5da4eqvnqwrkavtq6xje9ss38hnkglz4eddz8f5qruvqmq2ff9l22gwkv8h432rdkysy0grkul8e2fedvkyyapfxt760udcgu92m54wl9yavmj4ga3ph9r5n99cjrq6wj5v33x33fe5vkjvfwnnt40wuv2hyexc9f4ylyqv9ldqq9epd4yuv8vrsfx2qy2kqz08kqhnzspy6s0x8fa5c2xkg5y2q0rvz4vnk7rp0acg6eksc3t7cxnn8y7glkjsqja3p56uz6vvhcw55d3ysad0hvsqxpjnc7svenf2gc5xn5kyr0et2vvyruxlnpqcdpqh9pzplumy5yzjxftyzh9ujfw0jq7ee60zx2x23p0jzyh9dvmly8p9h9ysptlqu7kwnejd65dnr75a0np2fvke8xen38r57w6z3wz3mycjmmn267wwxndfh9jdps7uxtct2wwfgamkpa5ap8s96lhfjztpwcm6fguhphu38yunu2v4vz3syzrvgwtqpemkewzp766nyu6texxvjlaemnhyyqutkcy6a42vqfsz49rw5wr4gt70r4vdaasehqjg46fnyts4sthrxadfllha3avu49wsj2c4jx"
+      )
+      let enc = Data(
+        base64RawEncoded:
+          "T8P8TIsrzv33AhLYDRLkb81oaz/KM1exF3emno9CNRrH60TLj3sy8opqJyodBbLNajiKhqUDMFdcZmgFhL3Al+AmewknecoZPBoApOXw5dFX5EfdRsJ7PHJPU85hwJmmmHeroEpHNJfntOohcYa/Ae1vOJ/8QMa2AapryzYsvvExZFba/sMJ6und3XRoVFuZpnKCBXR33N3cC8pGDc5FHvDk5v89fjbZxDmF3FAmd2yBqOu8bXlI7/EJRSax2osycNtR3uk+2Abs2+E9HtmWqa1X0rZL9UTvI4YYKITau41sN7fHJGUUfU5lgMPjD+RhRp+Ux04JTBUcGB1Nw15SewY8OgrY8PGymBb/uQsbL8glvbZ9Mcbqw8tKnnC+NoBXiRS6w4fe2YQvIyhbjRS8G63ZQtmsELldMvoXoWq11GOv4h/w1QYV+rTGEFF9CUjImw5dyndRUudR3w2MYXvZf1r61dpPrS0pFYm7jbTS80FIvquvRp7F4njHcYVywsmjGEYabGqffHhj+WSIF+6VzwvA1K6ckpDeQ72XYln6kJOKDnv3VdMorUBGppC8Swkdk+w76vsSjirKZyQDZIbcPweTbOBIu41H/sPApIIMW+vL+IuW3VoF6U9rxC8b9Rdm9ITssUNxJMzfhSeIIK5IDSBgyCnllKmEiDSUp7ofNgufwtT0d5NQekPOfjSLzifzMUs9knxDaLRHGVxklthIX9zpEXcKZbS3iojjTjSY6MSCqICr7H30lVojDQAoQ/DotCDcS82SCRzkXQNfSGYkfgt8aiU9ix5VFzo4sz1ixJAB/yLO08grgLgQEaa89C++u2ScnN1HpUCmx3ovPNkOyMd92E3WRROPUQKtmlmwm+KHwAnYaCD3G4OlP6HTRdNYA037hrRzkYIH+DKV5sqhbFf3ayVChOUVZ1Vjh5Amu+6uoLwr3uT01KYNAX0+iwz4kS4VmVplFH+NbH5fRXdphRaZiGkCCHsZcUZAXzasQDvsVL7xm423ktD/nGbn7Ja9nEf2GPRqy2Nj/I/tzKDaxqM8YRTtDY9/oQmNIn1tcHoO9yn0UMLkBDIoZZLSnnm3MTKxKAftjW1zXIdkPeTSM7UYhG9Tnobe04dSO3Y+cC09QVslhQJkmysSsKOU3Skd1ZhHV0Y4ETivjhm8YYYOhnHpYX0xWHsnVMkErNRLKjRCYd58p6rugnVApVOZ3KTc5smj0JhXcvJujp/nBefyg4RVDD+Vcb63ukigo7RFvkiAWFPEn/cWaOWdIVdkLOhjp6R84woF08jBSld7yGnuVJrdPQHcaDR/lKCE+jjRoMsHbRr7bohFZQOLgGD3uqbH0V42TfkBBTafy2T9zMtLHkc6KwYyXILVZQ7hybEbGRiimA0O4wcyvlL3lOT4X7g7/ODvqv5n6CVnuh/GFiEDZ40qp4sxOlkFJ4Q0ZpqItTkEv45v+pE22yEy8fSm9nFva6B5lpiSSbEB7QKfyyH7EbCwnmLTLk5X860JKat2Hb+PqrB3Yp+EqT7z46RHdm4Q+Q"
+      )!
+      XCTAssertEqual("RVVMmQ", key.mlkem768p256TagV2(using: enc)!.base64RawEncodedString())
+    }
+
     func testRecipientMLKEM768P256HKDFTag() throws {
       let key = Recipient(
         p256PublicKey: try P256.KeyAgreement.PublicKey(
@@ -502,8 +534,8 @@ final class RecipientV1Tests: XCTestCase {
 
     XCTAssertEqual(
       """
-      -> recipient-stanza 0 p256tag NDTf9g BD7IeMpB4oX0CHt/Bc9xzk6x1K262zNxoUtfAikZa5T7aUSkQuuvOANb1o+BKtf/4/F++4nJgRQ0PgIyFJq8i88
-      14bmQarAgrOM0M27KRHYp9RzNYlcv3pJgRm9sTCB08c
+      -> recipient-stanza 0 p256tagv2 Dc46tA BD7IeMpB4oX0CHt/Bc9xzk6x1K262zNxoUtfAikZa5T7aUSkQuuvOANb1o+BKtf/4/F++4nJgRQ0PgIyFJq8i88
+      ioPEc4Xka/kotSSg2A/TrnOVk8r6PFYyp6hb2M6iobY
       -> done
 
       """, stream.output)
@@ -529,8 +561,8 @@ final class RecipientV1Tests: XCTestCase {
 
       XCTAssertEqual(
         """
-        -> recipient-stanza 0 mlkem768p256tag nhdJ8g 2oNGI4Qzlu35omot6u2T870FUQLFH1qV2M5n4MHftYmVylCoFxTKjfKcGHfNdiqGPIEeHVPh+b1HpI6qw6bkZhoHQJpFqKFJu5Lf17fU9cFL+DOSfp1IwTjRXCz3RT0Y+l13WeUgY3lIJCtlu1TS/8rts5twGOLzYRfqeceLm7XT/Y7LUIeMBVQeEuFKYGR5IzBpdn+NZlPgTKfqQ5Qv987kWuZ+lIC9pOtfhXGGUPTF18/fG/OGK2arSd4jFzIrjqKEDPlqyDhWTKuBB3FGDByDXrBke0CbuKotvteWzdASiNFTBD8+SKDxqeDQt9RB2uVE3XwmwBNmBaM+0KqHVMuawgeQRrKBtPMk8fR4KXzFcIN46qugqh5eLNtSwVgJ6HUH2fDSQHp0hR2TVdN9+Y1Ry7D1/RahyWHgxFhcDZ8O9PWn1uPqMoHOhc67RdAjpXhaRxKsfjFKYf5vOvnAivbertz7vm8hU6Sp4ueB2NaAh9gG7lJ8AQSq+36Hrh0nZujARV74l6o9HkqkWJCzRNv1Jv69j3gq3AAjb663pTLrkIzVRPmUAqjLMCjR0nmWM304gyq/5glz6BPIoz4jZvDcQGPZVjEiEL6Ljgq473i3xZLyJZ6PMwDyDTlcA75Ipfx8xHYnyQrIrrMo5so7mgiXtI12edEi8DaVpfm111JKUd5POSzGrOtrU3yogaAFkVsS//2R4Jyk8EImiOpWofF1y960+0sY9rMQfzRUxdaH2F1vc+y1VHoazKZC5tuybDCL4Q1+3yiU9OkBAGea+iAZKBkuY8klbcJmTjNGuEwa2xjeqpcmYT5zPGp+2AdcCFa5IBz7AcrPzGMMWpa6BBas55blrzNWJZ+JQkfk72UcBJKl5v7hYznP1Wtgq52OvdMyCERiDiGRKnLwiq4fGarr7szg11tmrbzuB3++uWQUv9YO9COJwy3SQKLbwJ4bO+P31WpaayEFekhMgczhGXk9ibegdkol0jkroXsAz+mW/s6bKR6dlEOwxIJ4MNDXFjjMO7CjGL3XEdQBIV8EiWnx0d1RUlhjg/Okms4lokCdlJbnKAxqiEGmt6iIsJuk61EINmLlUnVAmiJ9jG4ewlLC7G+hZNkKS0Ek1W6rEmWY0oGJZWTD8I70bKKhmZDTxzaY+p5uC4UlIrBzuIu/C0D2mPd1Q4vlcSR2cqWsflXtBcdvImTkZj+xrPj6eT+5Q4rhBqg+edmKvYc0kp2QjOMXIwvrjVW9rwy/SETHAvih+DUo/nBbFfKnR+6lDdR+MXJrfUhX8BaL2eGt2M3GtvWx9eIATf3yGp9O/pUI96p5OGNIjXIqrLYjQ61uK8H0zdtwRRUDpH/Y4GwgNO+Ufw+mdaXl+e2kS0Hqxp6BFdXvoMM7OXttnM8bhMxcVyc3lwubqpAlOQ2lxepwjlkR5q/RYe93f+jbeRcrmeAfxgQEPsh4ykHihfQIe38Fz3HOTrHUrbrbM3GhS18CKRlrlPtpRKRC6684A1vWj4Eq1//j8X77icmBFDQ+AjIUmryLzw
-        PqGDmcnQr3tUHkSfD++b8gvuXZIA4li8UZtbu0UOwNo
+        -> recipient-stanza 0 mlkem768p256tagv2 1M+9oA 2oNGI4Qzlu35omot6u2T870FUQLFH1qV2M5n4MHftYmVylCoFxTKjfKcGHfNdiqGPIEeHVPh+b1HpI6qw6bkZhoHQJpFqKFJu5Lf17fU9cFL+DOSfp1IwTjRXCz3RT0Y+l13WeUgY3lIJCtlu1TS/8rts5twGOLzYRfqeceLm7XT/Y7LUIeMBVQeEuFKYGR5IzBpdn+NZlPgTKfqQ5Qv987kWuZ+lIC9pOtfhXGGUPTF18/fG/OGK2arSd4jFzIrjqKEDPlqyDhWTKuBB3FGDByDXrBke0CbuKotvteWzdASiNFTBD8+SKDxqeDQt9RB2uVE3XwmwBNmBaM+0KqHVMuawgeQRrKBtPMk8fR4KXzFcIN46qugqh5eLNtSwVgJ6HUH2fDSQHp0hR2TVdN9+Y1Ry7D1/RahyWHgxFhcDZ8O9PWn1uPqMoHOhc67RdAjpXhaRxKsfjFKYf5vOvnAivbertz7vm8hU6Sp4ueB2NaAh9gG7lJ8AQSq+36Hrh0nZujARV74l6o9HkqkWJCzRNv1Jv69j3gq3AAjb663pTLrkIzVRPmUAqjLMCjR0nmWM304gyq/5glz6BPIoz4jZvDcQGPZVjEiEL6Ljgq473i3xZLyJZ6PMwDyDTlcA75Ipfx8xHYnyQrIrrMo5so7mgiXtI12edEi8DaVpfm111JKUd5POSzGrOtrU3yogaAFkVsS//2R4Jyk8EImiOpWofF1y960+0sY9rMQfzRUxdaH2F1vc+y1VHoazKZC5tuybDCL4Q1+3yiU9OkBAGea+iAZKBkuY8klbcJmTjNGuEwa2xjeqpcmYT5zPGp+2AdcCFa5IBz7AcrPzGMMWpa6BBas55blrzNWJZ+JQkfk72UcBJKl5v7hYznP1Wtgq52OvdMyCERiDiGRKnLwiq4fGarr7szg11tmrbzuB3++uWQUv9YO9COJwy3SQKLbwJ4bO+P31WpaayEFekhMgczhGXk9ibegdkol0jkroXsAz+mW/s6bKR6dlEOwxIJ4MNDXFjjMO7CjGL3XEdQBIV8EiWnx0d1RUlhjg/Okms4lokCdlJbnKAxqiEGmt6iIsJuk61EINmLlUnVAmiJ9jG4ewlLC7G+hZNkKS0Ek1W6rEmWY0oGJZWTD8I70bKKhmZDTxzaY+p5uC4UlIrBzuIu/C0D2mPd1Q4vlcSR2cqWsflXtBcdvImTkZj+xrPj6eT+5Q4rhBqg+edmKvYc0kp2QjOMXIwvrjVW9rwy/SETHAvih+DUo/nBbFfKnR+6lDdR+MXJrfUhX8BaL2eGt2M3GtvWx9eIATf3yGp9O/pUI96p5OGNIjXIqrLYjQ61uK8H0zdtwRRUDpH/Y4GwgNO+Ufw+mdaXl+e2kS0Hqxp6BFdXvoMM7OXttnM8bhMxcVyc3lwubqpAlOQ2lxepwjlkR5q/RYe93f+jbeRcrmeAfxgQEPsh4ykHihfQIe38Fz3HOTrHUrbrbM3GhS18CKRlrlPtpRKRC6684A1vWj4Eq1//j8X77icmBFDQ+AjIUmryLzw
+        aXuuJ277xOdB0XORzKDuQe1934QzqIOcSrw5mnWxo+M
         -> done
 
         """, stream.output)
@@ -580,11 +612,11 @@ final class RecipientV1Tests: XCTestCase {
         """)
     plugin.runRecipientV1()
 
-    // Non-PQ identities used as their own recipient must use p256tag (HPKE), not piv-p256.
+    // Non-PQ identities used as their own recipient must use p256tagv2 (HPKE), not piv-p256.
     XCTAssertEqual(
       """
-      -> recipient-stanza 0 p256tag NDTf9g BD7IeMpB4oX0CHt/Bc9xzk6x1K262zNxoUtfAikZa5T7aUSkQuuvOANb1o+BKtf/4/F++4nJgRQ0PgIyFJq8i88
-      14bmQarAgrOM0M27KRHYp9RzNYlcv3pJgRm9sTCB08c
+      -> recipient-stanza 0 p256tagv2 Dc46tA BD7IeMpB4oX0CHt/Bc9xzk6x1K262zNxoUtfAikZa5T7aUSkQuuvOANb1o+BKtf/4/F++4nJgRQ0PgIyFJq8i88
+      ioPEc4Xka/kotSSg2A/TrnOVk8r6PFYyp6hb2M6iobY
       -> done
 
       """, stream.output)
@@ -608,9 +640,9 @@ final class RecipientV1Tests: XCTestCase {
           """)
       plugin.runRecipientV1()
 
-      // PQ identities used as their own recipient must use mlkem768p256tag, not piv-p256.
+      // PQ identities used as their own recipient must use mlkem768p256tagv2, not piv-p256.
       let stanzaHeader = stream.output.split(whereSeparator: \.isNewline).first!
-      XCTAssertTrue(stanzaHeader.hasPrefix("-> recipient-stanza 0 mlkem768p256tag "))
+      XCTAssertTrue(stanzaHeader.hasPrefix("-> recipient-stanza 0 mlkem768p256tagv2 "))
     }
 
     func testIdentity_MixedPQAndNonPQ() throws {
@@ -635,14 +667,14 @@ final class RecipientV1Tests: XCTestCase {
       plugin.runRecipientV1()
 
       // Each identity must use the stanza type matching its own key material, regardless of
-      // the other identities present: the non-PQ identity gets p256tag and the PQ identity
-      // gets mlkem768p256tag. Neither should fall back to piv-p256.
+      // the other identities present: the non-PQ identity gets p256tagv2 and the PQ identity
+      // gets mlkem768p256tagv2. Neither should fall back to piv-p256.
       let headers = stream.output.split(whereSeparator: \.isNewline).filter {
         $0.hasPrefix("-> recipient-stanza")
       }
       XCTAssertEqual(2, headers.count)
-      XCTAssertTrue(headers[0].hasPrefix("-> recipient-stanza 0 p256tag "))
-      XCTAssertTrue(headers[1].hasPrefix("-> recipient-stanza 0 mlkem768p256tag "))
+      XCTAssertTrue(headers[0].hasPrefix("-> recipient-stanza 0 p256tagv2 "))
+      XCTAssertTrue(headers[1].hasPrefix("-> recipient-stanza 0 mlkem768p256tagv2 "))
     }
   #endif
 
@@ -926,7 +958,153 @@ final class IdentityV1Tests: XCTestCase {
       """, stream.output)
   }
 
+  // Stanzas generated by age 1.4.0
+  func testRecipientStanza_P256TagV2() throws {
+    let plugin = Plugin(crypto: crypto, stream: stream)
+    stream.add(
+      input:
+        """
+        -> add-identity AGE-PLUGIN-SE-18YNMANPJKHE2ZAZJHRCKZKFXCT78YYWUTY0F730TMTZFV0CM9YHSRP8GPG
+
+        -> recipient-stanza 0 p256tagv2 vFa9lA BGx/xD92dCSXrtm3qEw1e8FKm+4e9zWZLlL5uW1CruuhV3J897PNWOvpJ1FDWEeY6VYtgv8GS1Sl/79r71FGUQY
+        uXKAlGNO9JsEregaMNsGVX/lfi4/W2DZ/d9KQd/6JVo
+        -> done
+
+        -> ok
+
+        """)
+    plugin.runIdentityV1()
+
+    XCTAssertEqual(
+      """
+      -> file-key 0
+      IPcbQn37yqBz+jrlfmDgIg
+      -> done
+
+      """, stream.output)
+  }
+
+  func testRecipientStanza_P256TagV2_LegacyType() throws {
+    let plugin = Plugin(crypto: crypto, stream: stream)
+    stream.add(
+      input:
+        """
+        -> add-identity AGE-PLUGIN-SE-18YNMANPJKHE2ZAZJHRCKZKFXCT78YYWUTY0F730TMTZFV0CM9YHSRP8GPG
+
+        -> recipient-stanza 0 p256tag vFa9lA BGx/xD92dCSXrtm3qEw1e8FKm+4e9zWZLlL5uW1CruuhV3J897PNWOvpJ1FDWEeY6VYtgv8GS1Sl/79r71FGUQY
+        uXKAlGNO9JsEregaMNsGVX/lfi4/W2DZ/d9KQd/6JVo
+        -> done
+
+        -> ok
+
+        """)
+    plugin.runIdentityV1()
+
+    XCTAssertEqual(
+      """
+      -> done
+
+      """, stream.output)
+  }
+
+  func testRecipientStanza_P256TagV2_OtherIdentity() throws {
+    let plugin = Plugin(crypto: crypto, stream: stream)
+    stream.add(
+      input:
+        """
+        -> add-identity AGE-PLUGIN-SE-1XAJERWKUTH2YWAYH3F32SZKGMGPFSJF3HWJ7Z0Q9SP4JEDTMVG6Q6JD2VG
+
+        -> recipient-stanza 0 p256tagv2 vFa9lA BGx/xD92dCSXrtm3qEw1e8FKm+4e9zWZLlL5uW1CruuhV3J897PNWOvpJ1FDWEeY6VYtgv8GS1Sl/79r71FGUQY
+        uXKAlGNO9JsEregaMNsGVX/lfi4/W2DZ/d9KQd/6JVo
+        -> done
+
+        -> ok
+
+        """)
+    plugin.runIdentityV1()
+
+    XCTAssertEqual(
+      """
+      -> done
+
+      """, stream.output)
+  }
+
+  func testRecipientStanza_P256TagV2_InvalidShare() throws {
+    let plugin = Plugin(crypto: crypto, stream: stream)
+    stream.add(
+      input:
+        """
+        -> add-identity AGE-PLUGIN-SE-18YNMANPJKHE2ZAZJHRCKZKFXCT78YYWUTY0F730TMTZFV0CM9YHSRP8GPG
+
+        -> recipient-stanza 0 p256tagv2 vFa9lA Az7IeMpB4oX0CHt/Bc9xzk6x1K262zNxoUtfAikZa5T7
+        uXKAlGNO9JsEregaMNsGVX/lfi4/W2DZ/d9KQd/6JVo
+        -> done
+
+        -> ok
+
+        """)
+    plugin.runIdentityV1()
+
+    XCTAssertEqual(
+      """
+      -> error stanza 0
+      aW52YWxpZCBzaGFyZQ
+      -> done
+
+      """, stream.output)
+  }
+
   #if compiler(>=6.2)
+    // Stanza generated by age 1.4.0
+    func testRecipientStanza_MLKEM768P256TagV2() throws {
+      let plugin = Plugin(crypto: crypto, stream: stream)
+      stream.add(
+        input:
+          """
+          -> add-identity AGE-PLUGIN-SE-1QQSRWEV3HTW9M4Z8WJTC5C4GPTYD5Q5CFYCMHF0P8SZCQ6EVK4AKYDQQGQTXY09DTD6G9NF4GDLPJK5RKC4KHE6GJW5ZK3QT5M026WN6LKLNULCPFD57EE5WZWWKMGPUZJG2Q6Z235TZMSPLG50WQUC875N87PJ6685E57
+
+          -> recipient-stanza 0 mlkem768p256tagv2 NQViJw 7AjNVD0NvQc+0o9sknyDimO+24uSICnMADfTnOCS36md5PX+c6b9Wgiy1/u7Q82B5cWga1jTRo2oPXrm3tspQUZAS1gtyynVdP9RePg/Lz7ShoA9LSL91eRA7mw7B32bP9C+a+hVhFqdD+romqNgTeX4qLLPy7MiaohGRy7iJ1MpEfCBiez0K/tArpRU0c9LVIz5aKi4QXRTXYBjtzGRO2Ms1QCKFSNt+PiWSq6KmqNrXpexNoIMGQjgW2+FzW86bsH7A9LoPNbFsxLGOFZCBwiFYdRhllmVyZ2UtofWNvEc3arS2FRN6as9dVFjXK3g08v9bIfDrzWhrLvEFc1Vli70OWU1/yW/dKi09zJ3GbnZBQUE5A74RJkSydcWoiOZl5d7HmQBWHMiKwwVtmHN0de4vkxmJBzF3CsW7oyMaWybuj0J0OuTuEVggNItoU8M2knXSjARdqrglbT/f2bnA9P7saUUV9hqU3YAXie74zI1g3nenVpHgfVQQ47/M3eHC3eGfjyKT0zKdK2+PasKaekwMmgEDwBDuXXel3nrEuLr47nDnisydMirg4A/sVF9McSIDtEbZ9PRzc0NoLVA8pxtTL+IEnS+S/cSY5Y5ST1lj0EDIhhOje1yFn4Wj+Br3UbP5dGQjjzSUPZ43gtiM5CFoLz6UjaDsjyvXUjStAZNNut2ardIaetdPCkOI/PMAnDNWryn6ObvwXtNYsgPUqtZBnEO+pRxAEo5L9uYruBy0HRYToDxmdZtm9BBx6Cdop+COO67MQrqGysSk2MhFMaR7W7UE8CSkJm/S/ygLbgMnEMzOy8ovsvFC3Q8vl19usBL7SKMhWPyhp2FMUABYrwhSc3GO4Dqm71b03h2Ky5IQroEJ3KNsGibocmbB7x8D0F1xyuzHpoT3YdsdqbTD8Itnhqoc/FJr6ZoQHlBRWFcbtWttVsg6iEnxsFfHIfFROHPlWJtvd6tx0G2bPiS6n8AQSLLGErUV8YLOWBgTmRCZW5+IYXv7QJCx/IqWTJldi+1M2vbBMyBYGzbxY7LwnYWxNLCaaO9fO9VLuXhn1sqUf2+1VSMF7ey97p98cJWXst0Mp4DGPfdKGxpwQ3F08hOU1nXVfZ3smiFkbNxcEIdhaMWKbSF5HlH6sK5TBiK0KFBocm2CXuhjA09yzXt3l3t2MxZv0ov/n/I+MtBSTVzorZrN37E1Z74RdSMIZRpRKe7rhBO3wraYl5zPUNo+HHEZjwR/6NPFlzGE/yF6jgm2ElVluAOM4Qr3ws1e4VmLYMRsBi007fiMBaAUA/GHy/Oh7BE2WUyLTlEUADdYKKrTpXVh432UWvQS9W2eAxu9s6IEfgGANZgCtsQGal05U82Mhcx2H0dFhQVCWlMC6HoS5sjFLD6UMGF57qTBR4MMemvFc7PtfHMf2HipHHQ8oQsJdLe15n/+GZcVTiJrwIEt8R2SB7aEJlnFAGJ4rv8jR32GrKkCalxoPILUmEh7QzafsUX6adJGLTWzjYW587qPMIQYwCsiCrVQvK1CM3dUQ
+          h4y+2VjBFDaCMMMVg73dvYE4APHvEDQD4ZwFbPBeQIM
+          -> done
+
+          -> ok
+
+          """)
+      plugin.runIdentityV1()
+
+      XCTAssertEqual(
+        """
+        -> file-key 0
+        3vXxz8zSKR+w85uidVAZRA
+        -> done
+
+        """, stream.output)
+    }
+
+    func testRecipientStanza_MLKEM768P256TagV2_MissingPQ() throws {
+      let plugin = Plugin(crypto: crypto, stream: stream)
+      stream.add(
+        input:
+          """
+          -> add-identity AGE-PLUGIN-SE-1XAJERWKUTH2YWAYH3F32SZKGMGPFSJF3HWJ7Z0Q9SP4JEDTMVG6Q6JD2VG
+
+          -> recipient-stanza 0 mlkem768p256tagv2 NQViJw 7AjNVD0NvQc+0o9sknyDimO+24uSICnMADfTnOCS36md5PX+c6b9Wgiy1/u7Q82B5cWga1jTRo2oPXrm3tspQUZAS1gtyynVdP9RePg/Lz7ShoA9LSL91eRA7mw7B32bP9C+a+hVhFqdD+romqNgTeX4qLLPy7MiaohGRy7iJ1MpEfCBiez0K/tArpRU0c9LVIz5aKi4QXRTXYBjtzGRO2Ms1QCKFSNt+PiWSq6KmqNrXpexNoIMGQjgW2+FzW86bsH7A9LoPNbFsxLGOFZCBwiFYdRhllmVyZ2UtofWNvEc3arS2FRN6as9dVFjXK3g08v9bIfDrzWhrLvEFc1Vli70OWU1/yW/dKi09zJ3GbnZBQUE5A74RJkSydcWoiOZl5d7HmQBWHMiKwwVtmHN0de4vkxmJBzF3CsW7oyMaWybuj0J0OuTuEVggNItoU8M2knXSjARdqrglbT/f2bnA9P7saUUV9hqU3YAXie74zI1g3nenVpHgfVQQ47/M3eHC3eGfjyKT0zKdK2+PasKaekwMmgEDwBDuXXel3nrEuLr47nDnisydMirg4A/sVF9McSIDtEbZ9PRzc0NoLVA8pxtTL+IEnS+S/cSY5Y5ST1lj0EDIhhOje1yFn4Wj+Br3UbP5dGQjjzSUPZ43gtiM5CFoLz6UjaDsjyvXUjStAZNNut2ardIaetdPCkOI/PMAnDNWryn6ObvwXtNYsgPUqtZBnEO+pRxAEo5L9uYruBy0HRYToDxmdZtm9BBx6Cdop+COO67MQrqGysSk2MhFMaR7W7UE8CSkJm/S/ygLbgMnEMzOy8ovsvFC3Q8vl19usBL7SKMhWPyhp2FMUABYrwhSc3GO4Dqm71b03h2Ky5IQroEJ3KNsGibocmbB7x8D0F1xyuzHpoT3YdsdqbTD8Itnhqoc/FJr6ZoQHlBRWFcbtWttVsg6iEnxsFfHIfFROHPlWJtvd6tx0G2bPiS6n8AQSLLGErUV8YLOWBgTmRCZW5+IYXv7QJCx/IqWTJldi+1M2vbBMyBYGzbxY7LwnYWxNLCaaO9fO9VLuXhn1sqUf2+1VSMF7ey97p98cJWXst0Mp4DGPfdKGxpwQ3F08hOU1nXVfZ3smiFkbNxcEIdhaMWKbSF5HlH6sK5TBiK0KFBocm2CXuhjA09yzXt3l3t2MxZv0ov/n/I+MtBSTVzorZrN37E1Z74RdSMIZRpRKe7rhBO3wraYl5zPUNo+HHEZjwR/6NPFlzGE/yF6jgm2ElVluAOM4Qr3ws1e4VmLYMRsBi007fiMBaAUA/GHy/Oh7BE2WUyLTlEUADdYKKrTpXVh432UWvQS9W2eAxu9s6IEfgGANZgCtsQGal05U82Mhcx2H0dFhQVCWlMC6HoS5sjFLD6UMGF57qTBR4MMemvFc7PtfHMf2HipHHQ8oQsJdLe15n/+GZcVTiJrwIEt8R2SB7aEJlnFAGJ4rv8jR32GrKkCalxoPILUmEh7QzafsUX6adJGLTWzjYW587qPMIQYwCsiCrVQvK1CM3dUQ
+          h4y+2VjBFDaCMMMVg73dvYE4APHvEDQD4ZwFbPBeQIM
+          -> done
+
+          -> ok
+
+          """)
+      plugin.runIdentityV1()
+
+      XCTAssertEqual(
+        """
+        -> done
+
+        """, stream.output)
+    }
+
     func testRecipientStanza_MLKEM768P256Tag() throws {
       let plugin = Plugin(crypto: crypto, stream: stream)
       stream.add(
