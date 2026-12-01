@@ -1450,6 +1450,82 @@ final class IdentityV1Tests: XCTestCase {
       """, stream.output)
   }
 
+  // Same decoded bytes as the valid stanzas, but with non-zero trailing bits in the base64
+  func testRecipientStanza_NonCanonicalTag() throws {
+    let plugin = Plugin(crypto: crypto, stream: stream)
+    stream.add(
+      input:
+        """
+        -> add-identity AGE-PLUGIN-SE-18YNMANPJKHE2ZAZJHRCKZKFXCT78YYWUTY0F730TMTZFV0CM9YHSRP8GPG
+
+        -> recipient-stanza 0 piv-p256 14yi6B Az7IeMpB4oX0CHt/Bc9xzk6x1K262zNxoUtfAikZa5T7
+        SLgnrcnHLaJHCx+fwSEWWoflDgL91oDGCGNwb2YaT+4
+        -> done
+
+        -> ok
+
+        """)
+    plugin.runIdentityV1()
+
+    XCTAssertEqual(
+      """
+      -> error stanza 0
+      aW52YWxpZCB0YWc
+      -> done
+
+      """, stream.output)
+  }
+
+  func testRecipientStanza_P256TagV2_NonCanonicalTag() throws {
+    let plugin = Plugin(crypto: crypto, stream: stream)
+    stream.add(
+      input:
+        """
+        -> add-identity AGE-PLUGIN-SE-18YNMANPJKHE2ZAZJHRCKZKFXCT78YYWUTY0F730TMTZFV0CM9YHSRP8GPG
+
+        -> recipient-stanza 0 p256tagv2 vFa9lB BGx/xD92dCSXrtm3qEw1e8FKm+4e9zWZLlL5uW1CruuhV3J897PNWOvpJ1FDWEeY6VYtgv8GS1Sl/79r71FGUQY
+        uXKAlGNO9JsEregaMNsGVX/lfi4/W2DZ/d9KQd/6JVo
+        -> done
+
+        -> ok
+
+        """)
+    plugin.runIdentityV1()
+
+    XCTAssertEqual(
+      """
+      -> error stanza 0
+      aW52YWxpZCB0YWc
+      -> done
+
+      """, stream.output)
+  }
+
+  func testRecipientStanza_P256TagV2_NonCanonicalShare() throws {
+    let plugin = Plugin(crypto: crypto, stream: stream)
+    stream.add(
+      input:
+        """
+        -> add-identity AGE-PLUGIN-SE-18YNMANPJKHE2ZAZJHRCKZKFXCT78YYWUTY0F730TMTZFV0CM9YHSRP8GPG
+
+        -> recipient-stanza 0 p256tagv2 vFa9lA BGx/xD92dCSXrtm3qEw1e8FKm+4e9zWZLlL5uW1CruuhV3J897PNWOvpJ1FDWEeY6VYtgv8GS1Sl/79r71FGUQZ
+        uXKAlGNO9JsEregaMNsGVX/lfi4/W2DZ/d9KQd/6JVo
+        -> done
+
+        -> ok
+
+        """)
+    plugin.runIdentityV1()
+
+    XCTAssertEqual(
+      """
+      -> error stanza 0
+      aW52YWxpZCBzaGFyZQ
+      -> done
+
+      """, stream.output)
+  }
+
   func testRecipientStanzaInvalidBody() throws {
     let plugin = Plugin(crypto: crypto, stream: stream)
     stream.add(

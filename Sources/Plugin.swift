@@ -294,13 +294,13 @@ class Plugin {
               message: "incorrect argument count")
             continue
           }
-          let tag = Data(base64RawEncoded: recipientStanza.args[2])
+          let tag = Data(canonicalBase64RawEncoded: recipientStanza.args[2])
           if tag == nil || tag!.count != 4 {
             fileResponses[fileIndex] = Stanza(
               error: "stanza", args: [String(fileIndex)], message: "invalid tag")
             continue
           }
-          let share = Data(base64RawEncoded: recipientStanza.args[3])
+          let share = Data(canonicalBase64RawEncoded: recipientStanza.args[3])
           if share == nil
             || share!.count != RecipientStanzaType(rawValue: recipientStanza.args[1])!.shareSize
           {

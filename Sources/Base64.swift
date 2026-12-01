@@ -20,6 +20,15 @@ extension Data {
     self = data
   }
 
+  /// Like `init(base64RawEncoded:)`, but rejects non-canonical encodings (e.g. non-zero trailing
+  /// bits), which Foundation silently accepts.
+  init?(canonicalBase64RawEncoded str: String) {
+    guard let data = Data(base64RawEncoded: str), data.base64RawEncodedString() == str else {
+      return nil
+    }
+    self = data
+  }
+
   func base64RawEncodedData(wrap: Bool = false) -> Data {
     var options: Data.Base64EncodingOptions = []
     if wrap {
