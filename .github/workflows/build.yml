@@ -73,6 +73,10 @@ jobs:
   # build procedure for windows.
   build-windows:
     runs-on: windows-2022
+    env:
+      # The workspace (D:) is ReFS, on which the Swift toolchain fails to rename files.
+      # Build on C: (NTFS) instead. See https://github.com/swiftlang/swift/issues/88961
+      SWIFTPM_BUILD_DIR: 'C:\age-plugin-se-build'
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -92,6 +96,7 @@ jobs:
           swift build -c release --static-swift-stdlib
           $BINPATH = swift build -c release --static-swift-stdlib --show-bin-path
           $ARCH = $Env:PROCESSOR_ARCHITECTURE.ToLower()
+          New-Item -ItemType Directory -Force -Path .build | Out-Null
           7z a -tzip ".build\age-plugin-se-v${VERSION}-${ARCH}-windows.zip" "$BINPATH\age-plugin-se.exe"
         if: runner.os == 'Windows'
       - name: Upload packages
