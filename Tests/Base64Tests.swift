@@ -33,6 +33,17 @@ final class Base64Tests: XCTestCase {
       Data(base64RawEncoded: "A_QIDBAUG"))
   }
 
+  func testDataInitCanonicalBase64RawEncoded() throws {
+    for (str, count) in [("", 0), ("AQIDBAUG", 6), ("AQIDBAUGBwg", 8), ("AQIDBAUGBw", 7)] {
+      XCTAssertEqual(count, Data(canonicalBase64RawEncoded: str)?.count)
+    }
+  }
+
+  func testDataInitCanonicalBase64RawEncoded_NonZeroTrailingBits() throws {
+    XCTAssertEqual(nil, Data(canonicalBase64RawEncoded: "AQIDBAUGBwh"))
+    XCTAssertEqual(nil, Data(canonicalBase64RawEncoded: "AQIDBAUGBx"))
+  }
+
   func testDataBase64RawEncodedData() throws {
     XCTAssertEqual(
       Data("AQIDBAUGBw".utf8),
