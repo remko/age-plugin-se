@@ -138,8 +138,8 @@ class Plugin {
           (
             try Recipient(ageRecipient: recipient),
             recipient.starts(with: "age1tag1")
-              ? .p256tag
-              : recipient.starts(with: "age1tagpq") ? .mlkem768p256tag : .pivp256
+              ? .p256tagv2
+              : recipient.starts(with: "age1tagpq") ? .mlkem768p256tagv2 : .pivp256
           ))
       } catch {
         errors.append(
@@ -154,7 +154,7 @@ class Plugin {
         recipientKeys.append(
           (
             id.recipient,
-            id.recipient.mlkem768PublicKey != nil ? .mlkem768p256tag : .p256tag
+            id.recipient.mlkem768PublicKey != nil ? .mlkem768p256tagv2 : .p256tagv2
           ))
       } catch {
         errors.append(
@@ -194,17 +194,17 @@ class Plugin {
               outputByteCount: 32
             )
 
-          case .p256tag:
+          case .p256tagv2:
             let (sharedSecret, enc) = try HPKE.dhkemEncap(
               recipientKey: recipientKey.p256PublicKey, crypto: crypto)
             (wrapKey, nonce) = HPKE.context(
               kem: .dhkemP256,
               sharedSecret: sharedSecret,
-              info: "age-encryption.org/p256tag".data(using: .utf8)!)
-            tag = recipientKey.p256HKDFTag(using: enc)
+              info: recipientStanzaType.label)
+            tag = recipientKey.p256TagV2(using: enc)
             pkEBytes = enc
 
-          case .mlkem768p256tag:
+          case .mlkem768p256tagv2:
             let (sharedSecret, enc) = try HPKE.mlkemp256Encap(
               recipientP256Key: recipientKey.p256PublicKey,
               recipientMLKEM768Key: recipientKey.mlkem768PublicKey!,
@@ -212,9 +212,12 @@ class Plugin {
             (wrapKey, nonce) = HPKE.context(
               kem: .mlkem768P256,
               sharedSecret: sharedSecret,
-              info: "age-encryption.org/mlkem768p256tag".data(using: .utf8)!)
-            tag = recipientKey.mlkem768p256HKDFTag(using: enc)
+              info: recipientStanzaType.label)
+            tag = recipientKey.mlkem768p256TagV2(using: enc)!
             pkEBytes = enc
+
+          case .p256tag, .mlkem768p256tag:
+            preconditionFailure("legacy stanza types must not be produced")
           }
 
           let sealedBox = try ChaChaPoly.seal(fileKey, using: wrapKey, nonce: nonce)
@@ -284,7 +287,7 @@ class Plugin {
       for recipientStanza in recipientStanzas {
         let fileIndex = Int(recipientStanza.args[0])!
         switch recipientStanza.args[1] {
-        case "piv-p256", "p256tag", "mlkem768p256tag":
+        case "piv-p256", "p256tag", "p256tagv2", "mlkem768p256tag", "mlkem768p256tagv2":
           if recipientStanza.args.count != 4 {
             fileResponses[fileIndex] = Stanza(
               error: "stanza", args: [String(fileIndex)],
@@ -298,9 +301,8 @@ class Plugin {
             continue
           }
           let share = Data(base64RawEncoded: recipientStanza.args[3])
-          if share == nil || (recipientStanza.args[1] == "piv-p256" && share!.count != 33)
-            || (recipientStanza.args[1] == "p256tag" && share!.count != 65)
-            || (recipientStanza.args[1] == "mlkem768p256tag" && share!.count != 1153)
+          if share == nil
+            || share!.count != RecipientStanzaType(rawValue: recipientStanza.args[1])!.shareSize
           {
             fileResponses[fileIndex] = Stanza(
               error: "stanza", args: [String(fileIndex)], message: "invalid share")
@@ -332,14 +334,20 @@ class Plugin {
         for identity in identityKeys {
           do {
             let shareKeyData = Data(base64RawEncoded: share)!
-            let identityTag =
-              (type == .p256tag
-              ? identity.recipient.p256HKDFTag(using: shareKeyData)
-              : type == .mlkem768p256tag
-                ? identity.recipient.mlkem768p256HKDFTag(using: shareKeyData)
-                : identity.recipient.sha256Tag)
-              .base64RawEncodedString()
-            if identityTag != tag {
+            let identityTag: Data?
+            switch type {
+            case .pivp256:
+              identityTag = identity.recipient.sha256Tag
+            case .p256tag:
+              identityTag = identity.recipient.p256HKDFTag(using: shareKeyData)
+            case .p256tagv2:
+              identityTag = identity.recipient.p256TagV2(using: shareKeyData)
+            case .mlkem768p256tag:
+              identityTag = identity.recipient.mlkem768p256HKDFTag(using: shareKeyData)
+            case .mlkem768p256tagv2:
+              identityTag = identity.recipient.mlkem768p256TagV2(using: shareKeyData)
+            }
+            if identityTag?.base64RawEncodedString() != tag {
               continue
             }
 
@@ -369,15 +377,15 @@ class Plugin {
               )
               nonce = try! ChaChaPoly.Nonce(data: Data(count: 12))
 
-            case .p256tag:
+            case .p256tag, .p256tagv2:
               let sharedSecret = try HPKE.dhkemDecap(
                 enc: shareKeyData, recipientKey: identity.p256PrivateKey)
               (wrapKey, nonce) = HPKE.context(
                 kem: .dhkemP256,
                 sharedSecret: sharedSecret,
-                info: "age-encryption.org/p256tag".data(using: .utf8)!)
+                info: type.label)
 
-            case .mlkem768p256tag:
+            case .mlkem768p256tag, .mlkem768p256tagv2:
               if identity.mlkemPrivateKey == nil {
                 throw Error.missingPQ
               }
@@ -388,7 +396,7 @@ class Plugin {
               (wrapKey, nonce) = HPKE.context(
                 kem: .mlkem768P256,
                 sharedSecret: sharedSecret,
-                info: "age-encryption.org/mlkem768p256tag".data(using: .utf8)!)
+                info: type.label)
             }
 
             let unwrappedKey = try ChaChaPoly.open(
@@ -511,9 +519,27 @@ enum RecipientType: String {
 }
 
 enum RecipientStanzaType: String {
+  case p256tagv2 = "p256tagv2"
+  case mlkem768p256tagv2 = "mlkem768p256tagv2"
+  case pivp256 = "piv-p256"
+
+  // Legacy stanzas, only supported for decrypting existing files
   case p256tag = "p256tag"
   case mlkem768p256tag = "mlkem768p256tag"
-  case pivp256 = "piv-p256"
+
+  // Size of the encapsulated key (or ephemeral share)
+  var shareSize: Int {
+    switch self {
+    case .pivp256: return 33
+    case .p256tag, .p256tagv2: return 65
+    case .mlkem768p256tag, .mlkem768p256tagv2: return 1088 + 65
+    }
+  }
+
+  // Domain separation label, used as HPKE info and as salt for the tag
+  var label: Data {
+    return Data("age-encryption.org/\(rawValue)".utf8)
+  }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -554,20 +580,37 @@ struct Recipient {
     return Data(SHA256.hash(data: self.p256PublicKey.compressedRepresentation).prefix(4))
   }
 
+  func p256TagV2(using: Data) -> Data {
+    return hkdfTag(
+      .p256tagv2, enc: using,
+      recipientHash: Data(SHA256.hash(data: self.p256PublicKey.compressedRepresentation)))
+  }
+
+  func mlkem768p256TagV2(using: Data) -> Data? {
+    guard let mlkem768PublicKey = self.mlkem768PublicKey else {
+      return nil
+    }
+    return hkdfTag(
+      .mlkem768p256tagv2, enc: using,
+      recipientHash: Data(
+        SHA256.hash(
+          data: mlkem768PublicKey.rawRepresentation + self.p256PublicKey.x963Representation)))
+  }
+
   func p256HKDFTag(using: Data) -> Data {
-    return Data(
-      HKDF<SHA256>.extract(
-        inputKeyMaterial: SymmetricKey(data: using + self.sha256Tag),
-        salt: "age-encryption.org/p256tag".data(using: .utf8)!)
-    ).prefix(4)
+    return hkdfTag(.p256tag, enc: using, recipientHash: self.sha256Tag)
   }
 
   func mlkem768p256HKDFTag(using: Data) -> Data {
-    let recipientHash = Data(SHA256.hash(data: self.p256PublicKey.x963Representation).prefix(4))
+    return hkdfTag(
+      .mlkem768p256tag, enc: using,
+      recipientHash: Data(SHA256.hash(data: self.p256PublicKey.x963Representation).prefix(4)))
+  }
+
+  private func hkdfTag(_ type: RecipientStanzaType, enc: Data, recipientHash: Data) -> Data {
     return Data(
       HKDF<SHA256>.extract(
-        inputKeyMaterial: SymmetricKey(data: using + recipientHash.prefix(4)),
-        salt: "age-encryption.org/mlkem768p256tag".data(using: .utf8)!)
+        inputKeyMaterial: SymmetricKey(data: enc + recipientHash), salt: type.label)
     ).prefix(4)
   }
 
