@@ -350,6 +350,7 @@ class Plugin {
             if identityTag?.base64RawEncodedString() != tag {
               continue
             }
+            crypto.setAuthenticationReason(AuthenticationReason.describe(identity.recipient))
 
             var nonce: ChaChaPoly.Nonce
             var wrapKey: SymmetricKey
