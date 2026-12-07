@@ -110,6 +110,7 @@ class Plugin {
     var recipients: [String] = []
     var identities: [String] = []
     var fileKeys: [Data] = []
+    var supportsLabels = false
 
     // Phase 1
     loop: while true {
@@ -121,6 +122,8 @@ class Plugin {
         identities.append(stanza.args[0])
       case "wrap-file-key":
         fileKeys.append(stanza.body)
+      case "extension-labels":
+        supportsLabels = true
       case "done":
         break loop
       default:
@@ -161,6 +164,26 @@ class Plugin {
           Stanza(
             error: "identity", args: [String(index)],
             message: error.localizedDescription))
+      }
+    }
+    // When the client supports labels, follow the age reference plugin framework and
+    // refuse to mix post-quantum and classic stanzas in a single invocation: the
+    // "postquantum" label means the stanzas can only be combined with other
+    // post-quantum stanzas, and some clients (e.g. rage) send all recipients and
+    // identities for a plugin in one invocation.
+    // Recipients come first in recipientKeys, followed by identities. This is only
+    // checked when there were no errors, so the indices line up.
+    if supportsLabels && errors.isEmpty, let first = recipientKeys.first {
+      let firstIsPQ = first.1 == .mlkem768p256tagv2
+      if let mismatch = recipientKeys.firstIndex(where: {
+        ($0.1 == .mlkem768p256tagv2) != firstIsPQ
+      }) {
+        let message = "can't mix post-quantum and classic recipients"
+        errors.append(
+          mismatch < recipients.count
+            ? Stanza(error: "recipient", args: [String(mismatch)], message: message)
+            : Stanza(
+              error: "identity", args: [String(mismatch - recipients.count)], message: message))
       }
     }
     for (index, fileKey) in fileKeys.enumerated() {
@@ -238,7 +261,15 @@ class Plugin {
         }
       }
     }
-    for stanza in (errors.isEmpty ? stanzas : errors) {
+    var output = errors.isEmpty ? stanzas : errors
+    // Only claim the "postquantum" label if every stanza we produce is post-quantum
+    // secure (mixed sets were rejected above).
+    if supportsLabels && errors.isEmpty && !recipientKeys.isEmpty
+      && recipientKeys.allSatisfy({ $0.1 == .mlkem768p256tagv2 })
+    {
+      output.insert(Stanza(type: "labels", args: ["postquantum"]), at: 0)
+    }
+    for stanza in output {
       stanza.writeTo(stream: stream)
       let resp = try! Stanza.readFrom(stream: stream)
       assert(resp.type == "ok")

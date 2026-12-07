@@ -463,6 +463,14 @@ final class RecipientV1Tests: XCTestCase {
     XCTAssertEqual("-> done\n", stream.output)
   }
 
+  func testNothing_Labels() throws {
+    let plugin = Plugin(crypto: crypto, stream: stream)
+    stream.add(input: "-> extension-labels\n\n-> done\n")
+    plugin.runRecipientV1()
+    // No stanzas means there is nothing to label.
+    XCTAssertEqual("-> done\n", stream.output)
+  }
+
   func testRecipient() throws {
     let plugin = Plugin(crypto: crypto, stream: stream)
 
@@ -595,6 +603,35 @@ final class RecipientV1Tests: XCTestCase {
     }
   #endif
 
+  func testIdentity_Labels() throws {
+    let plugin = Plugin(crypto: crypto, stream: stream)
+
+    stream.add(
+      input:
+        """
+        -> add-identity AGE-PLUGIN-SE-18YNMANPJKHE2ZAZJHRCKZKFXCT78YYWUTY0F730TMTZFV0CM9YHSRP8GPG
+
+        -> wrap-file-key
+        AAAAAAAAAAAAAAAAAAAAAQ
+        -> extension-labels
+
+        -> done
+
+        -> ok
+
+        """)
+    plugin.runRecipientV1()
+
+    // Non-PQ identities must never claim the "postquantum" label.
+    XCTAssertEqual(
+      """
+      -> recipient-stanza 0 p256tagv2 Dc46tA BD7IeMpB4oX0CHt/Bc9xzk6x1K262zNxoUtfAikZa5T7aUSkQuuvOANb1o+BKtf/4/F++4nJgRQ0PgIyFJq8i88
+      ioPEc4Xka/kotSSg2A/TrnOVk8r6PFYyp6hb2M6iobY
+      -> done
+
+      """, stream.output)
+  }
+
   func testIdentity() throws {
     let plugin = Plugin(crypto: crypto, stream: stream)
 
@@ -675,6 +712,216 @@ final class RecipientV1Tests: XCTestCase {
       XCTAssertEqual(2, headers.count)
       XCTAssertTrue(headers[0].hasPrefix("-> recipient-stanza 0 p256tagv2 "))
       XCTAssertTrue(headers[1].hasPrefix("-> recipient-stanza 0 mlkem768p256tagv2 "))
+    }
+
+    func testIdentity_PQ_Labels() throws {
+      let plugin = Plugin(crypto: crypto, stream: stream)
+
+      stream.add(
+        input:
+          """
+          -> add-identity AGE-PLUGIN-SE-1QQSRWEV3HTW9M4Z8WJTC5C4GPTYD5Q5CFYCMHF0P8SZCQ6EVK4AKYDQQGQTXY09DTD6G9NF4GDLPJK5RKC4KHE6GJW5ZK3QT5M026WN6LKLNULCPFD57EE5WZWWKMGPUZJG2Q6Z235TZMSPLG50WQUC875N87PJ6685E57
+
+          -> wrap-file-key
+          AAAAAAAAAAAAAAAAAAAAAQ
+          -> extension-labels
+
+          -> done
+
+          -> ok
+
+          -> ok
+
+          """)
+      plugin.runRecipientV1()
+
+      // PQ-only stanzas must be announced with the "postquantum" label, before the stanzas.
+      let lines = stream.output.split(whereSeparator: \.isNewline)
+      XCTAssertEqual("-> labels postquantum", lines[0])
+      XCTAssertEqual(1, lines.filter { $0.hasPrefix("-> labels") }.count)
+      XCTAssertTrue(lines[1].hasPrefix("-> recipient-stanza 0 mlkem768p256tagv2 "))
+      XCTAssertEqual("-> done", lines.last!)
+    }
+
+    func testIdentity_PQ_NoLabelsExtension() throws {
+      let plugin = Plugin(crypto: crypto, stream: stream)
+
+      stream.add(
+        input:
+          """
+          -> add-identity AGE-PLUGIN-SE-1QQSRWEV3HTW9M4Z8WJTC5C4GPTYD5Q5CFYCMHF0P8SZCQ6EVK4AKYDQQGQTXY09DTD6G9NF4GDLPJK5RKC4KHE6GJW5ZK3QT5M026WN6LKLNULCPFD57EE5WZWWKMGPUZJG2Q6Z235TZMSPLG50WQUC875N87PJ6685E57
+
+          -> wrap-file-key
+          AAAAAAAAAAAAAAAAAAAAAQ
+          -> done
+
+          -> ok
+
+          """)
+      plugin.runRecipientV1()
+
+      // Without the extension-labels command, the client doesn't accept a labels command.
+      XCTAssertFalse(stream.output.contains("-> labels"))
+      XCTAssertTrue(stream.output.hasPrefix("-> recipient-stanza 0 mlkem768p256tagv2 "))
+    }
+
+    func testIdentity_MixedPQAndNonPQ_Labels() throws {
+      let plugin = Plugin(crypto: crypto, stream: stream)
+
+      stream.add(
+        input:
+          """
+          -> add-identity AGE-PLUGIN-SE-18YNMANPJKHE2ZAZJHRCKZKFXCT78YYWUTY0F730TMTZFV0CM9YHSRP8GPG
+
+          -> add-identity AGE-PLUGIN-SE-1QQSRWEV3HTW9M4Z8WJTC5C4GPTYD5Q5CFYCMHF0P8SZCQ6EVK4AKYDQQGQTXY09DTD6G9NF4GDLPJK5RKC4KHE6GJW5ZK3QT5M026WN6LKLNULCPFD57EE5WZWWKMGPUZJG2Q6Z235TZMSPLG50WQUC875N87PJ6685E57
+
+          -> wrap-file-key
+          AAAAAAAAAAAAAAAAAAAAAQ
+          -> extension-labels
+
+          -> done
+
+          -> ok
+
+          -> ok
+
+          """)
+      plugin.runRecipientV1()
+
+      // With labels support, mixing post-quantum and classic stanzas in one invocation is
+      // refused (like the age reference plugin framework), rather than silently producing
+      // a set that is not post-quantum.
+      XCTAssertEqual(
+        """
+        -> error identity 1
+        Y2FuJ3QgbWl4IHBvc3QtcXVhbnR1bSBhbmQgY2xhc3NpYyByZWNpcGllbnRz
+        -> done
+
+        """, stream.output)
+    }
+
+    func testIdentity_PQ_Labels_Error() throws {
+      let plugin = Plugin(crypto: crypto, stream: stream)
+
+      stream.add(
+        input:
+          """
+          -> add-identity AGE-PLUGIN-SE-1QQSRWEV3HTW9M4Z8WJTC5C4GPTYD5Q5CFYCMHF0P8SZCQ6EVK4AKYDQQGQTXY09DTD6G9NF4GDLPJK5RKC4KHE6GJW5ZK3QT5M026WN6LKLNULCPFD57EE5WZWWKMGPUZJG2Q6Z235TZMSPLG50WQUC875N87PJ6685E57
+
+          -> add-identity AGE-PLUGIN-INVALID-18YNMANPJKHE2ZAZJHRCKZKFXCT78YYWUTY0F730TMTZFV0CM9YHS2FM3SW
+
+          -> wrap-file-key
+          AAAAAAAAAAAAAAAAAAAAAQ
+          -> extension-labels
+
+          -> done
+
+          -> ok
+
+          """)
+      plugin.runRecipientV1()
+
+      // On error, only the errors are sent; no labels.
+      XCTAssertEqual(
+        """
+        -> error identity 1
+        Q2hlY2tzdW0gZG9lc24ndCBtYXRjaA
+        -> done
+
+        """, stream.output)
+    }
+
+    func testRecipient_MLKEM768P256Tag_Labels() throws {
+      let plugin = Plugin(crypto: crypto, stream: stream)
+
+      stream.add(
+        input:
+          """
+          -> add-recipient age1tagpq192gcyxhj9t7jfrspm3qgvurfuafxvfgqjcy2xdr6zmqedjaxux3y7ndr9y5desly4z5agxr34p92lqgu2jkh0gga6k35jky7c4wqjp7sp3e9tzq8kply6qrg3fj60vhpcm38f3f6pyf66c38ft65t5rnehnhwj0gnfx7lqcnhs3sgfech48403jv7d4ugsjn5npsru0rdhtyx63gk6r6j0yplenq8reen5lkxzy77cmw273cpgrsd34326qydr52xate6erazhs47vus4efqjeams4vpc39x5t92aepzrcg75eu47apysrxy2lumen5mgmuqktdefxenr7zslrkyuth8cq4ggn7z29kzdfgr9jfnxt9gfp523v93r9cydu9wk6zenemy4wmrkx95kj774km7agy8jpvnf27kv464xuf767n0evt6yzsgq0sxcpl592fenvxyr8cvsyhfsyt048lweqza2quz66aksvhjctm2gv7xzj543ucyfyrf0r4y0uwqhyyqeytddkuy4tut00vsjhrqnpawvdy6mswrav52e5f69wfz8sgrzwh47utkf4ms744c2nfr0pxx0y9x9qa8jxs2ma3jwfug5zdmq6f9ssc2d6vtvjmjg0gynfn6jeyz4gnxljxyu7tzh3zss9yrj6acaxf8a0spw2r63c5eyguu8dtn2afzps9qkdxc20y5zuncmyg0v9s7w2tjla26h6fzvh7egkmfx6aas75pp6uyvv9h8wn0n327r44pdtps7mzrkp0f54assm9ez0qcr6jflel235z8zg4gywc4n6afp2ns5xvk5almfg9t2qxgmwf5r0q2flwgpc4j5cnczq5z7a40rcrs48mpqp95pypjet9xl9kvx9xtyzdn4tl458k4c5yhexzagfp2sh2s8lvmjzwlvuayq7g9pvm3tfhs3zjn3tvahrxphw40lcdgfkantrlje3ghqx5d6zchlq3tf0a9dua5w62j2cgy9xs3ewg6zjteh9pjerre7wvu5zwqmxqckvamqej0whuy4tqwwdytzms67ca8s0gwtzwykyyy8xguwgju9dqu8u9wnd3nzlyggwrygtq6ycce32q4gn68fy93rpk9qm2vm2pc0l9dwdnggerz0xfd52nzh0uqzjplqn2qzgp0k5ql9y9culhmt8gfxmkzdvt0wf50a7rjs2m682kakn3yvdxspzgpujyg3388r4t50s0nyzgkkpdg43wx8fek295e5sl28jmszgy332vugqw3373qt3f4562r23pnucef3fy90tqtv05mzu3y0jxz0cxyd793ya2k2qfmc3seu4avvptvcuq3p9wt82cwjds59w2pspx2dzdmwyuary99wyyxv6pan3s30pufs8c52kq8guslfauc2qppyzjf50wvqzyrj6frl3gkxrgqdw9u2lmnhjsyjzmmwxme3kr4mqnzqtqecwzfpjp3hsp0khfrerfu4u3ytdv9u7rhadey3adhxsx48mm30pekt28k836lkpm9du98ykka2ng2gyg3m6fg27mg4cf9tzwwkfw24xk0crp7wrqfkwz6gjhzkq2u0d5e5qsx9ygpws3jshy0ssw9xtrnrxgtmwv6g5prwk809s3d664m2uvur0rc0nyqek6ug77ext9lkfjpqv5gfqcfv2ckzt8qdduc25pg334s3efgqz8ec7vj39nfevrpk4d9f0w4y722tfjwuqhz7cpaz7ezaylqhs2swhs6vsa6a92fuwzpavryz9fpcn992cd34yng32fsjj8zh397k3qhzg9vfpcc4qr56gnnyz95g4ynzc6f8878m5yqa8d9uqguzcr74lmraamz4jhy06vt4s32axkeqdhtensy8my83jjpu2zlgzrm0uzu7uwwf6caftd6mvehrg2ttupzjxttjnakj39ygt467wqrt0tglqf26ll78ut7lwyunqg5xslqyvs5n27ghncsg3u8h
+
+          -> wrap-file-key
+          AAAAAAAAAAAAAAAAAAAAAQ
+          -> extension-labels
+
+          -> done
+
+          -> ok
+
+          -> ok
+
+          """)
+      plugin.runRecipientV1()
+
+      // Hybrid tag recipients are post-quantum, like identities with an ML-KEM-768 key.
+      let lines = stream.output.split(whereSeparator: \.isNewline)
+      XCTAssertEqual("-> labels postquantum", lines[0])
+      XCTAssertTrue(lines[1].hasPrefix("-> recipient-stanza 0 mlkem768p256tagv2 "))
+      XCTAssertEqual("-> done", lines.last!)
+    }
+
+    func testRecipient_P256Tag_Labels() throws {
+      let plugin = Plugin(crypto: crypto, stream: stream)
+
+      stream.add(
+        input:
+          """
+          -> add-recipient age1tag1qf0l9gks6x65ha077wq3w3u8fy02tpg3cd9w5j0jlgpfgqkcut2lwksa782
+
+          -> add-recipient age1tagpq192gcyxhj9t7jfrspm3qgvurfuafxvfgqjcy2xdr6zmqedjaxux3y7ndr9y5desly4z5agxr34p92lqgu2jkh0gga6k35jky7c4wqjp7sp3e9tzq8kply6qrg3fj60vhpcm38f3f6pyf66c38ft65t5rnehnhwj0gnfx7lqcnhs3sgfech48403jv7d4ugsjn5npsru0rdhtyx63gk6r6j0yplenq8reen5lkxzy77cmw273cpgrsd34326qydr52xate6erazhs47vus4efqjeams4vpc39x5t92aepzrcg75eu47apysrxy2lumen5mgmuqktdefxenr7zslrkyuth8cq4ggn7z29kzdfgr9jfnxt9gfp523v93r9cydu9wk6zenemy4wmrkx95kj774km7agy8jpvnf27kv464xuf767n0evt6yzsgq0sxcpl592fenvxyr8cvsyhfsyt048lweqza2quz66aksvhjctm2gv7xzj543ucyfyrf0r4y0uwqhyyqeytddkuy4tut00vsjhrqnpawvdy6mswrav52e5f69wfz8sgrzwh47utkf4ms744c2nfr0pxx0y9x9qa8jxs2ma3jwfug5zdmq6f9ssc2d6vtvjmjg0gynfn6jeyz4gnxljxyu7tzh3zss9yrj6acaxf8a0spw2r63c5eyguu8dtn2afzps9qkdxc20y5zuncmyg0v9s7w2tjla26h6fzvh7egkmfx6aas75pp6uyvv9h8wn0n327r44pdtps7mzrkp0f54assm9ez0qcr6jflel235z8zg4gywc4n6afp2ns5xvk5almfg9t2qxgmwf5r0q2flwgpc4j5cnczq5z7a40rcrs48mpqp95pypjet9xl9kvx9xtyzdn4tl458k4c5yhexzagfp2sh2s8lvmjzwlvuayq7g9pvm3tfhs3zjn3tvahrxphw40lcdgfkantrlje3ghqx5d6zchlq3tf0a9dua5w62j2cgy9xs3ewg6zjteh9pjerre7wvu5zwqmxqckvamqej0whuy4tqwwdytzms67ca8s0gwtzwykyyy8xguwgju9dqu8u9wnd3nzlyggwrygtq6ycce32q4gn68fy93rpk9qm2vm2pc0l9dwdnggerz0xfd52nzh0uqzjplqn2qzgp0k5ql9y9culhmt8gfxmkzdvt0wf50a7rjs2m682kakn3yvdxspzgpujyg3388r4t50s0nyzgkkpdg43wx8fek295e5sl28jmszgy332vugqw3373qt3f4562r23pnucef3fy90tqtv05mzu3y0jxz0cxyd793ya2k2qfmc3seu4avvptvcuq3p9wt82cwjds59w2pspx2dzdmwyuary99wyyxv6pan3s30pufs8c52kq8guslfauc2qppyzjf50wvqzyrj6frl3gkxrgqdw9u2lmnhjsyjzmmwxme3kr4mqnzqtqecwzfpjp3hsp0khfrerfu4u3ytdv9u7rhadey3adhxsx48mm30pekt28k836lkpm9du98ykka2ng2gyg3m6fg27mg4cf9tzwwkfw24xk0crp7wrqfkwz6gjhzkq2u0d5e5qsx9ygpws3jshy0ssw9xtrnrxgtmwv6g5prwk809s3d664m2uvur0rc0nyqek6ug77ext9lkfjpqv5gfqcfv2ckzt8qdduc25pg334s3efgqz8ec7vj39nfevrpk4d9f0w4y722tfjwuqhz7cpaz7ezaylqhs2swhs6vsa6a92fuwzpavryz9fpcn992cd34yng32fsjj8zh397k3qhzg9vfpcc4qr56gnnyz95g4ynzc6f8878m5yqa8d9uqguzcr74lmraamz4jhy06vt4s32axkeqdhtensy8my83jjpu2zlgzrm0uzu7uwwf6caftd6mvehrg2ttupzjxttjnakj39ygt467wqrt0tglqf26ll78ut7lwyunqg5xslqyvs5n27ghncsg3u8h
+
+          -> wrap-file-key
+          AAAAAAAAAAAAAAAAAAAAAQ
+          -> extension-labels
+
+          -> done
+
+          -> ok
+
+          -> ok
+
+          """)
+      plugin.runRecipientV1()
+
+      // A classic tag recipient alongside a hybrid one is refused; the first recipient
+      // (classic) sets the expectation, so the hybrid one is reported.
+      XCTAssertEqual(
+        """
+        -> error recipient 1
+        Y2FuJ3QgbWl4IHBvc3QtcXVhbnR1bSBhbmQgY2xhc3NpYyByZWNpcGllbnRz
+        -> done
+
+        """, stream.output)
+    }
+
+    func testRecipientAndIdentity_MixedPQAndNonPQ_Labels() throws {
+      let plugin = Plugin(crypto: crypto, stream: stream)
+
+      stream.add(
+        input:
+          """
+          -> add-recipient age1tagpq192gcyxhj9t7jfrspm3qgvurfuafxvfgqjcy2xdr6zmqedjaxux3y7ndr9y5desly4z5agxr34p92lqgu2jkh0gga6k35jky7c4wqjp7sp3e9tzq8kply6qrg3fj60vhpcm38f3f6pyf66c38ft65t5rnehnhwj0gnfx7lqcnhs3sgfech48403jv7d4ugsjn5npsru0rdhtyx63gk6r6j0yplenq8reen5lkxzy77cmw273cpgrsd34326qydr52xate6erazhs47vus4efqjeams4vpc39x5t92aepzrcg75eu47apysrxy2lumen5mgmuqktdefxenr7zslrkyuth8cq4ggn7z29kzdfgr9jfnxt9gfp523v93r9cydu9wk6zenemy4wmrkx95kj774km7agy8jpvnf27kv464xuf767n0evt6yzsgq0sxcpl592fenvxyr8cvsyhfsyt048lweqza2quz66aksvhjctm2gv7xzj543ucyfyrf0r4y0uwqhyyqeytddkuy4tut00vsjhrqnpawvdy6mswrav52e5f69wfz8sgrzwh47utkf4ms744c2nfr0pxx0y9x9qa8jxs2ma3jwfug5zdmq6f9ssc2d6vtvjmjg0gynfn6jeyz4gnxljxyu7tzh3zss9yrj6acaxf8a0spw2r63c5eyguu8dtn2afzps9qkdxc20y5zuncmyg0v9s7w2tjla26h6fzvh7egkmfx6aas75pp6uyvv9h8wn0n327r44pdtps7mzrkp0f54assm9ez0qcr6jflel235z8zg4gywc4n6afp2ns5xvk5almfg9t2qxgmwf5r0q2flwgpc4j5cnczq5z7a40rcrs48mpqp95pypjet9xl9kvx9xtyzdn4tl458k4c5yhexzagfp2sh2s8lvmjzwlvuayq7g9pvm3tfhs3zjn3tvahrxphw40lcdgfkantrlje3ghqx5d6zchlq3tf0a9dua5w62j2cgy9xs3ewg6zjteh9pjerre7wvu5zwqmxqckvamqej0whuy4tqwwdytzms67ca8s0gwtzwykyyy8xguwgju9dqu8u9wnd3nzlyggwrygtq6ycce32q4gn68fy93rpk9qm2vm2pc0l9dwdnggerz0xfd52nzh0uqzjplqn2qzgp0k5ql9y9culhmt8gfxmkzdvt0wf50a7rjs2m682kakn3yvdxspzgpujyg3388r4t50s0nyzgkkpdg43wx8fek295e5sl28jmszgy332vugqw3373qt3f4562r23pnucef3fy90tqtv05mzu3y0jxz0cxyd793ya2k2qfmc3seu4avvptvcuq3p9wt82cwjds59w2pspx2dzdmwyuary99wyyxv6pan3s30pufs8c52kq8guslfauc2qppyzjf50wvqzyrj6frl3gkxrgqdw9u2lmnhjsyjzmmwxme3kr4mqnzqtqecwzfpjp3hsp0khfrerfu4u3ytdv9u7rhadey3adhxsx48mm30pekt28k836lkpm9du98ykka2ng2gyg3m6fg27mg4cf9tzwwkfw24xk0crp7wrqfkwz6gjhzkq2u0d5e5qsx9ygpws3jshy0ssw9xtrnrxgtmwv6g5prwk809s3d664m2uvur0rc0nyqek6ug77ext9lkfjpqv5gfqcfv2ckzt8qdduc25pg334s3efgqz8ec7vj39nfevrpk4d9f0w4y722tfjwuqhz7cpaz7ezaylqhs2swhs6vsa6a92fuwzpavryz9fpcn992cd34yng32fsjj8zh397k3qhzg9vfpcc4qr56gnnyz95g4ynzc6f8878m5yqa8d9uqguzcr74lmraamz4jhy06vt4s32axkeqdhtensy8my83jjpu2zlgzrm0uzu7uwwf6caftd6mvehrg2ttupzjxttjnakj39ygt467wqrt0tglqf26ll78ut7lwyunqg5xslqyvs5n27ghncsg3u8h
+
+          -> add-identity AGE-PLUGIN-SE-18YNMANPJKHE2ZAZJHRCKZKFXCT78YYWUTY0F730TMTZFV0CM9YHSRP8GPG
+
+          -> wrap-file-key
+          AAAAAAAAAAAAAAAAAAAAAQ
+          -> extension-labels
+
+          -> done
+
+          -> ok
+
+          """)
+      plugin.runRecipientV1()
+
+      // The first key (a PQ recipient) sets the expectation; the classic identity is rejected.
+      XCTAssertEqual(
+        """
+        -> error identity 0
+        Y2FuJ3QgbWl4IHBvc3QtcXVhbnR1bSBhbmQgY2xhc3NpYyByZWNpcGllbnRz
+        -> done
+
+        """, stream.output)
     }
   #endif
 
