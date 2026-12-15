@@ -126,4 +126,44 @@ final class OptionsTests: XCTestCase {
       XCTAssertEqual(Options.Error.missingValue("--output"), error as! Options.Error)
     }
   }
+
+  func testWriteOutputFile_CreatesDirectoryAndRefusesOverwrite() throws {
+    let baseDir = FileManager.default.temporaryDirectory.appendingPathComponent(
+      "age-plugin-se-test-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: baseDir) }
+
+    let nestedDir = baseDir.appendingPathComponent("nested")
+    let outputFile = nestedDir.appendingPathComponent("key.txt").path
+
+    try checkOutputFile(outputFile)
+    try writeOutputFile(outputFile, contents: "secret-identity\n")
+    XCTAssertEqual(try String(contentsOfFile: outputFile, encoding: .utf8), "secret-identity\n")
+
+    #if !os(Windows)
+      let dirAttrs = try FileManager.default.attributesOfItem(atPath: nestedDir.path)
+      XCTAssertEqual((dirAttrs[.posixPermissions] as? NSNumber)?.intValue, 0o700)
+      let fileAttrs = try FileManager.default.attributesOfItem(atPath: outputFile)
+      XCTAssertEqual((fileAttrs[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+    #endif
+
+    XCTAssertThrowsError(try checkOutputFile(outputFile)) { error in
+      XCTAssertEqual(OutputError.exists(outputFile), error as? OutputError)
+    }
+    XCTAssertThrowsError(try writeOutputFile(outputFile, contents: "other\n")) { error in
+      XCTAssertEqual(OutputError.exists(outputFile), error as? OutputError)
+    }
+
+    try writeOutputFile(outputFile, contents: "overwritten\n", overwrite: true)
+    XCTAssertEqual(try String(contentsOfFile: outputFile, encoding: .utf8), "overwritten\n")
+  }
+
+  func testWriteOutputFile_FailsWhenParentMissingOnOverwrite() throws {
+    let missingPath = FileManager.default.temporaryDirectory
+      .appendingPathComponent("age-plugin-se-missing-\(UUID().uuidString)")
+      .appendingPathComponent("out.txt").path
+    XCTAssertThrowsError(try writeOutputFile(missingPath, contents: "x\n", overwrite: true)) {
+      error in
+      XCTAssertEqual(OutputError.writeFailed(missingPath), error as? OutputError)
+    }
+  }
 }

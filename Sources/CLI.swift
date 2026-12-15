@@ -14,16 +14,16 @@ struct CLI {
       case .version:
         print(version)
       case .keygen:
+        if let outputFile = options.output {
+          // Check before creating the key, so the key is never lost
+          try checkOutputFile(outputFile)
+        }
         let result = try plugin.generateKey(
           accessControl: options.accessControl.keyAccessControl,
           recipientType: options.recipientType.recipientType, now: Date(),
           pq: options.pq)
         if let outputFile = options.output {
-          FileManager.default.createFile(
-            atPath: outputFile,
-            contents: Data(result.0.utf8),
-            attributes: [.posixPermissions: 0o600]
-          )
+          try writeOutputFile(outputFile, contents: result.0)
           print("Public key: \(result.1)")
         } else {
           print(result.0)
@@ -38,11 +38,7 @@ struct CLI {
         let result = try plugin.generateRecipients(
           input: input, recipientType: options.recipientType.recipientType, pq: options.pq)
         if let outputFile = options.output {
-          FileManager.default.createFile(
-            atPath: outputFile,
-            contents: Data(result.utf8),
-            attributes: [.posixPermissions: 0o600]
-          )
+          try writeOutputFile(outputFile, contents: result, overwrite: true)
         } else if result != "" {
           print(result)
         }
@@ -58,6 +54,47 @@ struct CLI {
       print("\(CommandLine.arguments[0]): error: \(error.localizedDescription)")
       exit(-1)
     }
+  }
+}
+
+enum OutputError: LocalizedError, Equatable {
+  case exists(String)
+  case cannotCreateDirectory(String)
+  case writeFailed(String)
+
+  public var errorDescription: String? {
+    switch self {
+    case .exists(let path): return "output file already exists: \(path)"
+    case .cannotCreateDirectory(let path): return "cannot create directory: \(path)"
+    case .writeFailed(let path): return "cannot write output file: \(path)"
+    }
+  }
+}
+
+func checkOutputFile(_ path: String) throws {
+  if FileManager.default.fileExists(atPath: path) {
+    throw OutputError.exists(path)
+  }
+  let directory = (path as NSString).deletingLastPathComponent
+  if !directory.isEmpty {
+    do {
+      try FileManager.default.createDirectory(
+        atPath: directory, withIntermediateDirectories: true,
+        attributes: [.posixPermissions: 0o700])
+    } catch {
+      throw OutputError.cannotCreateDirectory(directory)
+    }
+  }
+}
+
+func writeOutputFile(_ path: String, contents: String, overwrite: Bool = false) throws {
+  if !overwrite {
+    try checkOutputFile(path)
+  }
+  if !FileManager.default.createFile(
+    atPath: path, contents: Data(contents.utf8), attributes: [.posixPermissions: 0o600])
+  {
+    throw OutputError.writeFailed(path)
   }
 }
 
